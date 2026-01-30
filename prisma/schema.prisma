@@ -1,0 +1,100 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  ADMIN
+  OPERATOR
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum SenderType {
+  ADMIN
+  CUSTOMER
+  BOT
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  STICKER
+  FILE
+  RICH
+}
+
+model Admin {
+  id    String    @id @default(uuid())
+  email String    @unique
+  name  String
+  role  AdminRole @default(OPERATOR)
+
+  conversations Conversation[] @relation("AssignedAdmin")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id          String  @id @default(uuid())
+  lineUserId  String  @unique
+  displayName String?
+  pictureUrl  String?
+
+  conversations Conversation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id     String             @id @default(uuid())
+  status ConversationStatus @default(OPEN)
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  assignedAdminId String?
+  assignedAdmin   Admin?  @relation("AssignedAdmin", fields: [assignedAdminId], references: [id])
+
+  messages Message[]
+
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+
+  senderType SenderType
+  senderId   String?
+
+  messageType MessageType @default(TEXT)
+  content     String?
+  payload     Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
